@@ -99,9 +99,10 @@ ogImage: /icon.svg
 
 出发前还把雪板送到土豆家打了蜡，手套也换了新的。装备一件件凑齐，才慢慢有了「这次真的要去立山了」的实感。
 
-![](/images/TATEYAMA/mx2spknx-1w2miugs.jpeg)
-
-![](/images/TATEYAMA/mx2spdsy-mssci399.jpeg)
+<div class="equipment-gallery">
+  <figure><img src="/images/TATEYAMA/mx2spknx-1w2miugs.jpeg" alt="这次准备的野雪背包、大脚板等装备" loading="lazy" width="2000" height="2667" /></figure>
+  <figure><img src="/images/TATEYAMA/mx2spdsy-mssci399.jpeg" alt="雪崩三件套等出发前准备的装备" loading="lazy" width="2000" height="2667" /></figure>
+</div>
 
 最初只是十月随口聊了聊，想趁三连休去山上滑一趟。没想到后来每天都在看天气、改日期、找车、订房、研究上山交通。折腾了一圈，最后的计划和最开始已经很不一样了，好在还是能出发。
 

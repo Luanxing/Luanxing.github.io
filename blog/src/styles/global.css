@@ -166,3 +166,31 @@
   margin-bottom: 0;
  }
 }
+
+/* These two equipment photos were uploaded sideways in portrait files. */
+.post-prose .equipment-gallery {
+ display: grid;
+ gap: 16px;
+ margin-block: 24px;
+}
+.post-prose .equipment-gallery figure {
+ position: relative;
+ aspect-ratio: 4 / 3;
+ margin: 0;
+ overflow: hidden;
+ border-radius: 6px;
+}
+.post-prose .equipment-gallery img {
+ position: absolute;
+ left: 50%;
+ top: 50%;
+ width: 75%;
+ height: 133.333333%;
+ max-width: none;
+ margin: 0;
+ object-fit: contain;
+ transform: translate(-50%, -50%) rotate(90deg);
+}
+@media (min-width: 640px) {
+ .post-prose .equipment-gallery { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
