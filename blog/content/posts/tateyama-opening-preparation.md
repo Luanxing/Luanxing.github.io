@@ -1,7 +1,7 @@
 ---
 title: 立山开板（一）｜出发之前，先看了无数遍天气预报
 publishDate: 2026-11-25
-draft: true
+draft: false
 description: 立山登滑开板前，关于天气、交通、住宿和装备的准备记录。
 tags:
   - 滑雪
