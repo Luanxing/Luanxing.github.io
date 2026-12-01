@@ -11,7 +11,7 @@
 3. 在 Neon SQL Editor 执行官方建表文件 https://github.com/walinejs/waline/blob/main/assets/waline.pgsql 。仅对新空数据库执行一次。
 4. 回 Vercel Redeploy，使数据库连接配置生效。
 5. 访问服务地址 /ui/register，立即注册。首个注册用户为管理员。
-6. 按官方环境变量说明配置 SITE_NAME=一方乱行、SITE_URL=https://luanxing.github.io；不要将 LOGIN 设置为 force，以允许访客留言。数据库密码等仅保存在 Vercel 环境变量，不要写进博客仓库。
+6. 按官方环境变量说明配置 SITE_NAME=一方乱行、SITE_URL=https://guoheji.com；不要将 LOGIN 设置为 force，以允许访客留言。数据库密码等仅保存在 Vercel 环境变量，不要写进博客仓库。
 
 ## 启用
 

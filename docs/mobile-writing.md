@@ -1,6 +1,6 @@
 # 手机更新博客
 
-入口：https://luanxing.github.io/admin/
+入口：https://guoheji.com/admin/
 
 编辑器：https://app.pagescms.org/
 
