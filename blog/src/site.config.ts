@@ -36,6 +36,7 @@ export const menuLinks: { path: string; title: string }[] = [
  { path: "/", title: "首页" },
  { path: "/posts/", title: "文章" },
  { path: "/archive/", title: "归档" },
+ { path: "/movies/", title: "观影" },
  { path: "/about/", title: "关于" },
 ];
 
