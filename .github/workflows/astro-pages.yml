@@ -1,10 +1,12 @@
 name: Build and publish Astro blog
 on:
   push:
-    branches: [master, astro-blog]
+    branches: [master, astro-blog, feature/trakt-rated-movies]
     paths: ['blog/**', '.github/workflows/astro-pages.yml']
   pull_request:
     branches: [master]
+  schedule:
+    - cron: '17 18 * * *' # 03:17 Asia/Tokyo
   workflow_dispatch:
 permissions:
   contents: read
@@ -23,6 +25,15 @@ jobs:
           cache-dependency-path: blog/package-lock.json
       - run: npm ci
         working-directory: blog
+      - run: node --test scripts/trakt.test.mjs
+        working-directory: blog
+      - name: Collect rated movies for production
+        if: github.ref == 'refs/heads/master' && github.event_name != 'pull_request'
+        working-directory: blog
+        env:
+          TRAKT_CLIENT_ID: ${{ secrets.TRAKT_CLIENT_ID }}
+          TRAKT_USERNAME: ${{ secrets.TRAKT_USERNAME }}
+        run: node scripts/trakt.mjs
       - run: npm run build
         working-directory: blog
       - uses: actions/upload-pages-artifact@v3
