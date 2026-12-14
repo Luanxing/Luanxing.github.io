@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {collect} from './trakt.mjs';
+import {collect,sync} from './trakt.mjs';
 const film = id => ({ids:{trakt:id,slug:'film-'+id},title:'Title '+id, runtime:102,images:{poster:['walter-r2.trakt.tv/images/test.webp']}});
 const view = (id, watched_at) => ({movie:film(id), watched_at});
 const fake = url => {
@@ -33,8 +33,8 @@ const api = {
     review('short review',{spoiler:true})],
   'comments/all/movies': []
 };
-const sync = () => collect('test','key',url=>Response.json(api[url.pathname.split('/test/')[1]]));
-const entries = await sync();
+const mockSync = () => collect('test','key',url=>Response.json(api[url.pathname.split('/test/')[1]]));
+const entries = await mockSync();
 assert.equal(entries.length,2);
 assert.equal(entries[0].latest,'S01E01');
 assert.equal(entries[0].score,8);
@@ -43,4 +43,15 @@ assert.equal(entries[0].spoiler,true);
 assert.equal(entries[1].score,7);
 assert.equal(entries[1].review,undefined);
 api['ratings/shows'] = [];
-assert.deepEqual(await sync(),[entries[1]]);
+assert.deepEqual(await mockSync(),[entries[1]]);
+
+const profile = {username:'test_user', ids:{slug:'test-user'}, private:false};
+const mock = url => {
+  if (url.pathname === '/users/test-user') return Response.json(profile);
+  assert.ok(url.pathname.startsWith('/users/test-user/'));
+  return fake(url);
+};
+assert.deepEqual(await sync('@Test_User','key',mock),result);
+assert.deepEqual(await sync('test-user','key',mock),result);
+await assert.rejects(sync('test_user','key',()=>Response.json({...profile,username:'other'})),/mismatch/);
+await assert.rejects(sync('test_user','key',()=>new Response(null,{status:404})),/HTTP 404/);
