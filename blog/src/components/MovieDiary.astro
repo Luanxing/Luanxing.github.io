@@ -1,0 +1,46 @@
+---
+import Base from "@/layouts/Base.astro";
+import data from "@/rated-films.json";
+
+interface Movie { date: string; title: string; slug: string; minutes: number; score: number; poster: string }
+const movies: Movie[] = data;
+const { ja = false } = Astro.props;
+const title = ja ? "映画の記録" : "观影记录";
+const description = ja ? "観終わって、点数をつけた映画。" : "看完后打过分的电影，按最近一次观看日期排列。";
+const years = [...new Set(movies.map(m => m.date.slice(0,4)))];
+const alternates = [{lang:"zh-CN",href:"/movies/"},{lang:"ja",href:"/ja/movies/"},{lang:"x-default",href:"/movies/"}];
+---
+<Base meta={{title, description, lang: ja ? "ja" : "zh-CN", alternates}}>
+  <nav class="mb-8 flex gap-4" aria-label={ja ? "言語" : "语言"}>
+    <a href="/movies/" lang="zh-CN" class="cactus-link" aria-current={!ja && "page"}>中文</a>
+    <a href="/ja/movies/" lang="ja" class="cactus-link" aria-current={ja && "page"}>日本語</a>
+  </nav>
+  <h1 class="title mb-4">{title}</h1>
+  <p class="leading-7">{description}</p>
+  {movies.length === 0 && <p class="my-12">{ja ? "まだ映画の記録はありません。" : "还没有打过分的观影记录。"}</p>}
+  {years.map(year => {
+    const list = movies.filter(m => m.date.startsWith(year));
+    const minutes = list.reduce((n,m) => n + m.minutes,0);
+    return <section class="mt-12">
+      <h2 class="mb-5 flex flex-wrap items-baseline gap-3">
+        <strong class="text-accent text-xl">{year}</strong>
+        <span>{list.length}{ja ? "本" : " 部"}</span>
+        {list.every(m=>m.minutes>0) && <span>{ja ? "合計 " : "总片长 "}{Math.floor(minutes/60)}h {minutes%60}m</span>}
+      </h2>
+      <ul role="list" class="grid grid-cols-3 gap-x-3 gap-y-7 sm:grid-cols-5">
+        {list.map(m => <li>
+          <a href={"https://trakt.tv/movies/"+m.slug} class="block hover:underline">
+            <div class="relative mb-2 grid aspect-[2/3] place-items-center overflow-hidden rounded bg-current/5">
+              <span class="text-accent text-lg" aria-hidden="true">★ {m.score}</span>
+              {m.poster && <img src={m.poster} alt="" loading="lazy" referrerpolicy="no-referrer" class="absolute inset-0 h-full w-full object-cover" />}
+            </div>
+            <strong class="block break-words">{m.title}</strong>
+          </a>
+          <span class="text-accent">★ {m.score}/10</span>
+          <time class="block text-xs" datetime={m.date}>{m.date}</time>
+        </li>)}
+      </ul>
+    </section>;
+  })}
+  <p class="mt-12 text-xs">{ja ? "日本時間で表示" : "日期按日本时间显示"} · <a class="cactus-link" href="https://trakt.tv/">Trakt</a></p>
+</Base>
