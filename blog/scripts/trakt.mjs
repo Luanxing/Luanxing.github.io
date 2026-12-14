@@ -9,8 +9,8 @@ export async function collect(user, key, request = fetch) {
   async function pages(kind) {
     const rows = [];
     for (let page = 1; page <= 500; page++) {
-      const url = new URL('https://api.trakt.tv/users/' + encodeURIComponent(user) + '/' + kind + '/movies');
-      url.search = new URLSearchParams({page: String(page), limit: '100', ...(kind === 'history' ? {start_at: new Date(start).toISOString(), extended: 'full'} : {})});
+      const url = new URL('https://api.trakt.tv/users/' + encodeURIComponent(user) + '/' + kind);
+      url.search = new URLSearchParams({page: String(page), limit: '100', ...(kind.startsWith('history/') ? {start_at: new Date(start).toISOString(), extended: 'full'} : {})});
       const response = await request(url, {
         headers: {'trakt-api-key': key, 'trakt-api-version': '2', 'Content-Type': 'application/json'},
         signal: AbortSignal.timeout(30000), redirect: 'error'
@@ -24,31 +24,67 @@ export async function collect(user, key, request = fetch) {
     }
     throw Error('Unexpected pagination');
   }
-  const ratings = new Map();
-  for (const {movie, rating} of await pages('ratings')) {
-    const id = movie?.ids?.trakt;
-    if (Number.isSafeInteger(id) && Number.isInteger(rating) && rating >= 1 && rating <= 10) ratings.set(id, rating);
+  const entries = new Map();
+  for (const type of ['movie', 'show']) {
+    const ratings = new Map();
+    for (const row of await pages('ratings/' + type + 's')) {
+      const id = row[type]?.ids?.trakt;
+      if (Number.isSafeInteger(id) && Number.isInteger(row.rating) && row.rating >= 1 && row.rating <= 10)
+        ratings.set(id, row.rating);
+    }
+    if (!ratings.size) continue;
+    const series = type === 'show';
+    const history = await pages(series ? 'history/episodes' : 'history/movies');
+    for (const row of history) {
+      const item = row[type];
+      const id = item?.ids?.trakt;
+      const time = Date.parse(row.watched_at);
+      if (!ratings.has(id) || !(time >= Date.parse(start)) || !item.title) continue;
+      const slug = item.ids.slug;
+      if (!/^[a-z0-9-]+$/i.test(slug || '')) continue;
+      const key = type + ':' + id;
+      const previous = entries.get(key);
+      if (previous && previous.time >= time) continue;
+      const image = item.images?.poster?.[0] || '';
+      const poster = /^(https:\/\/)?([a-z0-9-]+\.)*(trakt\.tv|trakt\.com|trakt\.us|tmdb\.org)\//i.test(image)
+        ? image.replace(/^(https:\/\/)?/, 'https://') : '';
+      const entry = {type, time, date:japan.format(time), title:item.title, slug, poster, score:ratings.get(id)};
+      if (series) {
+        const {season, number} = row.episode ?? {};
+        if (![season, number].every(n => Number.isInteger(n) && n >= 0)) continue;
+        entry.latest = 'S' + String(season).padStart(2,'0') + 'E' + String(number).padStart(2,'0');
+      } else {
+        entry.minutes = Number.isInteger(item.runtime) && item.runtime > 0 ? item.runtime : 0;
+      }
+      entries.set(key, entry);
+    }
+
+    // Only top-level reviews of eligible titles. Never include episode discussions or replies.
+    let comments;
+    try {
+      comments = await pages('comments/all/' + type + 's');
+    } catch {
+      console.warn('Trakt comments unavailable for ' + type);
+      continue;
+    }
+    for (const row of comments) {
+      const entry = entries.get(type + ':' + row[type]?.ids?.trakt);
+      const note = row.comment;
+      if (!entry || row.type !== type || row.episode || row.season || note?.parent_id ||
+          note?.private || note?.user?.private || typeof note?.comment !== 'string') continue;
+      const created = Date.parse(note.created_at);
+      if (!(created >= Date.parse(start)) || created <= (entry.reviewTime ?? 0) || !note.comment.trim()) continue;
+      entry.reviewTime = created;
+      entry.review = note.comment.trim();
+      entry.spoiler = Boolean(note.spoiler);
+    }
   }
-  const films = new Map();
-  for (const {movie, watched_at} of await pages('history')) {
-    const id = movie?.ids?.trakt;
-    const time = Date.parse(watched_at);
-    if (!ratings.has(id) || !(time >= Date.parse(start)) || !movie.title) continue;
-    const date = japan.format(time);
-    const slug = movie.ids.slug;
-    if (!/^[a-z0-9-]+$/i.test(slug || '')) continue;
-    if (films.has(id) && films.get(id).date >= date) continue;
-    const image = movie.images?.poster?.[0] || '';
-    const poster = /^(https:\/\/)?([a-z0-9-]+\.)*(trakt\.tv|trakt\.com|trakt\.us|tmdb\.org)\//i.test(image)
-      ? image.replace(/^(https:\/\/)?/, 'https://') : '';
-    films.set(id, {date, title: movie.title, slug, poster, score: ratings.get(id),
-      minutes: Number.isInteger(movie.runtime) && movie.runtime > 0 ? movie.runtime : 0});
-  }
-  return [...films.values()].sort((a,b) => b.date.localeCompare(a.date));
+  return [...entries.values()].sort((a,b) => b.time - a.time)
+    .map(({time, reviewTime, ...entry}) => entry);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const films = await collect(process.env.TRAKT_USERNAME, process.env.TRAKT_CLIENT_ID);
   await writeFile(new URL('../src/rated-films.json', import.meta.url), JSON.stringify(films));
-  console.log('Rated movies:', films.length);
+  console.log('Rated titles:', films.length);
 }
