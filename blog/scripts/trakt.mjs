@@ -4,6 +4,25 @@ import { pathToFileURL } from 'node:url';
 const start = '2026-12-14T00:00:00+09:00';
 const japan = new Intl.DateTimeFormat('sv-SE', {timeZone: 'Asia/Tokyo'});
 
+export async function sync(username, key, request = fetch) {
+  const name = username?.trim().replace(/^@/, '').toLowerCase();
+  if (!name || !key) throw Error('Configure TRAKT_USERNAME and TRAKT_CLIENT_ID');
+  // A history request can return HTTP 200 with zero items for an invalid slug.
+  const candidate = name.replaceAll('_', '-');
+  if (!/^[a-z0-9-]+$/.test(candidate)) throw Error('Invalid Trakt username or slug');
+  const response = await request(new URL('https://api.trakt.tv/users/' + candidate), {
+    headers: {'trakt-api-key': key, 'trakt-api-version': '2', 'Content-Type': 'application/json'},
+    signal: AbortSignal.timeout(30000), redirect: 'error'
+  });
+  if (!response.ok) throw Error('Trakt profile HTTP ' + response.status);
+  const profile = await response.json();
+  const slug = profile.ids?.slug;
+  if (slug !== candidate || (name !== slug && profile.username?.toLowerCase() !== name))
+    throw Error('Trakt profile mismatch');
+  if (profile.private) throw Error('Private Trakt profile requires authorization');
+  return collect(slug, key, request);
+}
+
 export async function collect(user, key, request = fetch) {
   if (!user || !key) throw Error('Configure TRAKT_USERNAME and TRAKT_CLIENT_ID');
   async function pages(kind) {
@@ -84,7 +103,7 @@ export async function collect(user, key, request = fetch) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const films = await collect(process.env.TRAKT_USERNAME, process.env.TRAKT_CLIENT_ID);
+  const films = await sync(process.env.TRAKT_USERNAME, process.env.TRAKT_CLIENT_ID);
   await writeFile(new URL('../src/rated-films.json', import.meta.url), JSON.stringify(films));
   console.log('Rated titles:', films.length);
 }
