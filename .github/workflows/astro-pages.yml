@@ -6,7 +6,7 @@ on:
   pull_request:
     branches: [master]
   schedule:
-    - cron: '17 18 * * *' # 03:17 Asia/Tokyo
+    - cron: '17 */6 * * *' # Every six hours; GitHub may delay scheduled runs
   workflow_dispatch:
 permissions:
   contents: read
@@ -27,7 +27,7 @@ jobs:
         working-directory: blog
       - run: node --test scripts/trakt.test.mjs
         working-directory: blog
-      - name: Collect rated movies for production
+      - name: Collect watched titles for production
         if: github.ref == 'refs/heads/master' && github.event_name != 'pull_request'
         working-directory: blog
         env:

@@ -2,11 +2,11 @@
 import Base from "@/layouts/Base.astro";
 import data from "@/rated-films.json";
 
-interface Movie { type: string; latest?: string; review?: string; spoiler?: boolean; date: string; title: string; slug: string; minutes?: number; score: number; poster: string }
+interface Movie { type: string; latest?: string; review?: string; spoiler?: boolean; date: string; title: string; slug: string; minutes?: number; score: number | null; scoreScope?: string; poster: string }
 const movies: Movie[] = data;
 const { ja = false } = Astro.props;
 const title = ja ? "映画・番組の記録" : "观影记录";
-const description = ja ? "評価した映画、ドラマ、アニメ、バラエティ。最後に観た順に並べています。" : "我打过分的电影、剧集、动画和综艺，按最近观看时间排列。";
+const description = ja ? "観た映画、ドラマ、アニメ、バラエティ。最後に観た順に並べています。" : "我看过的电影、剧集、动画和综艺，按最近观看时间排列。";
 const years = [...new Set(movies.map(m => m.date.slice(0,4)))];
 const alternates = [{lang:"zh-CN",href:"/movies/"},{lang:"ja",href:"/ja/movies/"},{lang:"x-default",href:"/movies/"}];
 ---
@@ -17,7 +17,7 @@ const alternates = [{lang:"zh-CN",href:"/movies/"},{lang:"ja",href:"/ja/movies/"
   </nav>
   <h1 class="title mb-4">{title}</h1>
   <p class="leading-7">{description}</p>
-  {movies.length === 0 && <p class="my-12">{ja ? "まだ視聴記録はありません。" : "还没有打过分的观影记录。"}</p>}
+  {movies.length === 0 && <p class="my-12">{ja ? "まだ視聴記録はありません。" : "还没有观影记录。"}</p>}
   {years.map(year => {
     const list = movies.filter(m => m.date.startsWith(year));
     const films = list.filter(m => m.type === "movie");
@@ -34,12 +34,12 @@ const alternates = [{lang:"zh-CN",href:"/movies/"},{lang:"ja",href:"/ja/movies/"
         {list.map(m => <li>
           <a href={"https://trakt.tv/"+(m.type === "show" ? "shows/" : "movies/")+m.slug} class="block hover:underline">
             <div class="relative mb-2 grid aspect-[2/3] place-items-center overflow-hidden rounded bg-current/5">
-              <span class="text-accent text-lg" aria-hidden="true">★ {m.score / 2}</span>
+              {m.score !== null && <span class="text-accent text-lg" aria-hidden="true">★ {m.score / 2}</span>}
               {m.poster && <img src={m.poster} alt="" loading="lazy" referrerpolicy="no-referrer" class="absolute inset-0 h-full w-full object-cover" />}
             </div>
             <strong class="block break-words">{m.title}</strong>
           </a>
-          <span class="text-accent">★ {m.score / 2}/5</span>
+          {m.score !== null && <span class="text-accent">★ {m.score / 2}/5{m.type === "show" && <span class="text-xs"> · {m.scoreScope === "episode" ? (ja ? "このエピソード" : "本集评分") : (ja ? "作品全体" : "整部评分")}</span>}</span>}
           {m.latest && <span class="block text-xs">{ja ? "直近 " : "最近看过 "}{m.latest}</span>}
           <time class="block text-xs" datetime={m.date}>{m.date}</time>
           {m.review && <details class="mt-2 text-xs">

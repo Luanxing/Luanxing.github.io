@@ -51,14 +51,21 @@ export async function collect(user, key, request = fetch) {
       if (Number.isSafeInteger(id) && Number.isInteger(row.rating) && row.rating >= 1 && row.rating <= 10)
         ratings.set(id, row.rating);
     }
-    if (!ratings.size) continue;
     const series = type === 'show';
+    const episodeRatings = new Map();
+    if (series) {
+      for (const row of await pages('ratings/episodes')) {
+        const id = row.episode?.ids?.trakt;
+        if (Number.isSafeInteger(id) && Number.isInteger(row.rating) && row.rating >= 1 && row.rating <= 10)
+          episodeRatings.set(id, row.rating);
+      }
+    }
     const history = await pages(series ? 'history/episodes' : 'history/movies');
     for (const row of history) {
       const item = row[type];
       const id = item?.ids?.trakt;
       const time = Date.parse(row.watched_at);
-      if (!ratings.has(id) || !(time >= Date.parse(start)) || !item.title) continue;
+      if (!(time >= Date.parse(start)) || !item.title) continue;
       const slug = item.ids.slug;
       if (!/^[a-z0-9-]+$/i.test(slug || '')) continue;
       const key = type + ':' + id;
@@ -67,10 +74,15 @@ export async function collect(user, key, request = fetch) {
       const image = item.images?.poster?.[0] || '';
       const poster = /^(https:\/\/)?([a-z0-9-]+\.)*(trakt\.tv|trakt\.com|trakt\.us|tmdb\.org)\//i.test(image)
         ? image.replace(/^(https:\/\/)?/, 'https://') : '';
-      const entry = {type, time, date:japan.format(time), title:item.title, slug, poster, score:ratings.get(id)};
+      const entry = {type, time, date:japan.format(time), title:item.title, slug, poster, score:ratings.get(id) ?? null};
       if (series) {
         const {season, number} = row.episode ?? {};
         if (![season, number].every(n => Number.isInteger(n) && n >= 0)) continue;
+        const episodeScore = episodeRatings.get(row.episode?.ids?.trakt);
+        if (episodeScore !== undefined) {
+          entry.score = episodeScore;
+          entry.scoreScope = 'episode';
+        } else if (entry.score !== null) entry.scoreScope = 'show';
         entry.latest = 'S' + String(season).padStart(2,'0') + 'E' + String(number).padStart(2,'0');
       } else {
         entry.minutes = Number.isInteger(item.runtime) && item.runtime > 0 ? item.runtime : 0;
@@ -105,5 +117,6 @@ export async function collect(user, key, request = fetch) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const films = await sync(process.env.TRAKT_USERNAME, process.env.TRAKT_CLIENT_ID);
   await writeFile(new URL('../src/rated-films.json', import.meta.url), JSON.stringify(films));
-  console.log('Rated titles:', films.length);
+  console.log('Watched titles:', films.length);
+  console.log('Synced titles:', films.map(({title, latest, score, scoreScope}) => ({title, latest, score, scoreScope})));
 }
